@@ -5,7 +5,7 @@ STATE_DIR="$MODDIR/state"
 PACKAGE_SNAPSHOT="$STATE_DIR/packages.list"
 LOG_FILE="$MODDIR/module.log"
 PROVIDER_URI="content://com.miui.notification.notificationUsage"
-WORKERS=8
+WORKERS=16
 
 mkdir -p "$STATE_DIR" 2>/dev/null
 
@@ -14,7 +14,7 @@ log_msg() {
     echo "$_msg" >> "$LOG_FILE" 2>/dev/null
     log -t Disable HyperIsland "$*" 2>/dev/null
     if command -v ui_print >/dev/null 2>&1; then
-        ui_print "$_msg"
+        ui_print "$*"
     fi
 }
 
@@ -31,7 +31,6 @@ get_focus_state() {
 set_focus_disabled() {
     _pkg="$1"
     _result="$(get_focus_state "$_pkg")"
-    log_msg "Checking: $_pkg"
 
     case "$_result" in
         *"canShowFocus=true"*)
@@ -98,11 +97,10 @@ scan_list_parallel() {
             _i=$((_i + 1))
         done
         _errors=$((_errors + _batch_errors))
-        log_msg "$_label progress: $_done/$_total packages; errors=$_errors"
     done
 
     rm -rf "$_work"
-    log_msg "$_label finished: packages=$_total errors=$_errors workers=$WORKERS"
+    log_msg "finished: packages=$_total errors=$_errors"
     return 0
 }
 
