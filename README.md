@@ -12,16 +12,8 @@
 ## ✨ 功能
 
 - 关闭小米系统中的超级岛（HyperIsland）功能
+- 对于支持上岛的应用，自动关闭超级岛专属通知
 - 模块轻量，仅通过 `system.prop` 注入属性，无需常驻进程
-
-## 📌 原理
-
-模块通过 `system.prop` 设置以下系统属性，从而关闭超级岛：
-
-```properties
-persist.sys.feature.island=false
-feature.island.debug=false
-```
 
 ## 🔧 安装
 
