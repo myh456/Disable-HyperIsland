@@ -13,7 +13,7 @@ log_msg() {
     _msg="[$(date '+%F %T' 2>/dev/null)] $*"
     echo "$_msg" >> "$LOG_FILE" 2>/dev/null
     log -t Disable HyperIsland "$*" 2>/dev/null
-    if [ "${FOCUS_CONSOLE:-0}" = "1" ] && command -v ui_print >/dev/null 2>&1; then
+    if command -v ui_print >/dev/null 2>&1; then
         ui_print "$_msg"
     fi
 }

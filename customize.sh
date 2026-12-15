@@ -1,20 +1,14 @@
 #!/system/bin/sh
 
-ui_print "░█▀▄░▀█▀░█▀▀░█▀█░█▀▄░█░░░█▀▀"
-ui_print "░█░█░░█░░▀▀█░█▀█░█▀▄░█░░░█▀▀"
-ui_print "░▀▀░░▀▀▀░▀▀▀░▀░▀░▀▀░░▀▀▀░▀▀▀"
-ui_print "░█░█░█░█░█▀█░█▀▀░█▀▄░▀█▀░█▀▀░█░░░█▀█░█▀█░█▀▄"
-ui_print "░█▀█░░█░░█▀▀░█▀▀░█▀▄░░█░░▀▀█░█░░░█▀█░█░█░█░█"
-ui_print "░▀░▀░░▀░░▀░░░▀▀▀░▀░▀░▀▀▀░▀▀▀░▀▀▀░▀░▀░▀░▀░▀▀░"
+ui_print "╔╦╗╦╔═╗╔═╗╔╗ ╦  ╔═╗"
+ui_print " ║║║╚═╗╠═╣╠╩╗║  ╠═ "
+ui_print "═╩╝╩╚═╝╩ ╩╚═╝╩═╝╚═╝"
+ui_print "╦ ╦╦ ╦╔═╗╔═╗╦═╗╦╔═╗╦  ╔═╗╔╗╔╔╦╗"
+ui_print "╠═╣╚╦╝╠═╝╠═ ╠╦╝║╚═╗║  ╠═╣║║║ ║║"
+ui_print "╩ ╩ ╩ ╩  ╚═╝╩╚═╩╚═╝╩═╝╩ ╩╝╚╝═╩╝"
 
 MODPATH="${MODPATH:-/data/adb/modules/disable-hyperisland}"
 MODDIR="$MODPATH"
-export MODDIR
-
-if [ ! -f "$MODPATH/common.sh" ]; then
-    ui_print "[!] common.sh not found; installation cannot continue."
-    exit 1
-fi
 
 . "$MODPATH/common.sh"
 
