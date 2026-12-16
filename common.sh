@@ -4,6 +4,7 @@ MODDIR="${MODDIR:-${MODPATH:-/data/adb/modules/disable-hyperisland}}"
 STATE_DIR="$MODDIR/state"
 PACKAGE_SNAPSHOT="$STATE_DIR/packages.list"
 LOG_FILE="$MODDIR/module.log"
+CONFIG_FILE="$STATE_DIR/config"
 PROVIDER_URI="content://com.miui.notification.notificationUsage"
 WORKERS=16
 _SCAN_LOCK="$STATE_DIR/scan.lock"
@@ -43,6 +44,25 @@ log_msg() {
     if command -v ui_print >/dev/null 2>&1; then
         ui_print "$*"
     fi
+}
+
+# 音量键选择：返回 0=音量加（是），1=音量减（否）
+keycheck() {
+    _default="${1:-1}"
+    _timeout="${2:-5}"
+    _start=$(date +%s 2>/dev/null)
+    while true; do
+        _now=$(date +%s 2>/dev/null)
+        _remaining=$((_timeout - (_now - _start)))
+        [ "$_remaining" -le 0 ] && return "$_default"
+
+        _key=$(timeout 1 getevent -lc 1 2>/dev/null | \
+            grep -oE 'KEY_VOLUME(UP|DOWN)' | head -1)
+        case "$_key" in
+            KEY_VOLUMEUP)   return 0 ;;
+            KEY_VOLUMEDOWN) return 1 ;;
+        esac
+    done
 }
 
 list_packages() {

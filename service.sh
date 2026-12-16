@@ -7,6 +7,19 @@ export PATH
 
 . "$MODDIR/common.sh"
 
+# 读取安装时的选择；如果配置不存在，保守起见全部关闭
+if [ -f "$CONFIG_FILE" ]; then
+    . "$CONFIG_FILE"
+else
+    SCAN_ALL=no
+    WATCH_NEW=no
+fi
+
+if [ "$WATCH_NEW" != "yes" ]; then
+    log_msg "WATCH_NEW=no, watcher and boot scan skipped"
+    exit 0
+fi
+
 # 等待包管理器和SystemUI的ContentProvider可用。
 sleep 20
 scan_all
