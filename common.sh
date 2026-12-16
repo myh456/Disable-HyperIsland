@@ -51,17 +51,43 @@ keycheck() {
     _default="${1:-1}"
     _timeout="${2:-5}"
     _start=$(date +%s 2>/dev/null)
+
     while true; do
         _now=$(date +%s 2>/dev/null)
         _remaining=$((_timeout - (_now - _start)))
         [ "$_remaining" -le 0 ] && return "$_default"
 
-        _key=$(timeout 1 getevent -lc 1 2>/dev/null | \
-            grep -oE 'KEY_VOLUME(UP|DOWN)' | head -1)
+        _key=$(timeout 1 getevent -lc 1 2>/dev/null |
+            awk '/EV_KEY/ && /KEY_VOLUME(UP|DOWN)/ && /DOWN/ {
+                if ($0 ~ /KEY_VOLUMEUP/) print "KEY_VOLUMEUP"
+                else print "KEY_VOLUMEDOWN"
+                exit
+            }')
+
         case "$_key" in
-            KEY_VOLUMEUP)   return 0 ;;
-            KEY_VOLUMEDOWN) return 1 ;;
+            KEY_VOLUMEUP)
+                _result=0
+                ;;
+            KEY_VOLUMEDOWN)
+                _result=1
+                ;;
+            *)
+                continue
+                ;;
         esac
+
+        # 等待当前按键释放
+        while true; do
+            _event=$(timeout 1 getevent -lc 1 2>/dev/null |
+                awk '/EV_KEY/ && /KEY_VOLUME(UP|DOWN)/ && /UP/ {
+                    print "UP"
+                    exit
+                }')
+
+            [ "$_event" = "UP" ] && break
+        done
+
+        return "$_result"
     done
 }
 

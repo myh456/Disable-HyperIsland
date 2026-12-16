@@ -12,7 +12,7 @@ MODDIR="$MODPATH"
 ui_print ""
 ui_print "是否关闭所有已安装软件的小米超级岛专属通知？"
 ui_print "  音量加 = 是，音量减 = 否（默认）"
-if keycheck 1 10; then
+if keycheck 1 5; then
     SCAN_ALL=yes
 else
     SCAN_ALL=no
@@ -22,7 +22,7 @@ ui_print ""
 
 ui_print "是否监听新安装软件，并关闭其小米超级岛专属通知？"
 ui_print "  音量加 = 是，音量减 = 否（默认）"
-if keycheck 1 10; then
+if keycheck 1 5; then
     WATCH_NEW=yes
 else
     WATCH_NEW=no
