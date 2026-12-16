@@ -1,11 +1,8 @@
 #!/system/bin/sh
 
-ui_print "╔╦╗╦╔═╗╔═╗╔╗ ╦  ╔═╗"
-ui_print " ║║║╚═╗╠═╣╠╩╗║  ╠═ "
-ui_print "═╩╝╩╚═╝╩ ╩╚═╝╩═╝╚═╝"
-ui_print "╦ ╦╦ ╦╔═╗╔═╗╦═╗╦╔═╗╦  ╔═╗╔╗╔╔╦╗"
-ui_print "╠═╣╚╦╝╠═╝╠═ ╠╦╝║╚═╗║  ╠═╣║║║ ║║"
-ui_print "╩ ╩ ╩ ╩  ╚═╝╩╚═╩╚═╝╩═╝╩ ╩╝╚╝═╩╝"
+ui_print "+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+"
+ui_print "       Disable HyperIsland"
+ui_print "+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+"
 
 MODPATH="${MODPATH:-/data/adb/modules/disable-hyperisland}"
 MODDIR="$MODPATH"

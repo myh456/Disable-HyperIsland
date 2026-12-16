@@ -6,8 +6,35 @@ PACKAGE_SNAPSHOT="$STATE_DIR/packages.list"
 LOG_FILE="$MODDIR/module.log"
 PROVIDER_URI="content://com.miui.notification.notificationUsage"
 WORKERS=16
+_SCAN_LOCK="$STATE_DIR/scan.lock"
 
 mkdir -p "$STATE_DIR" 2>/dev/null
+
+# 获取锁：mkdir 原子性 + PID 存活检测
+acquire_scan_lock() {
+    if mkdir "$_SCAN_LOCK" 2>/dev/null; then
+        echo $$ > "$_SCAN_LOCK/pid" 2>/dev/null
+        return 0
+    fi
+
+    # 锁已存在：检查持有者是否还活着
+    _owner=$(cat "$_SCAN_LOCK/pid" 2>/dev/null)
+    if [ -n "$_owner" ] && ! kill -0 "$_owner" 2>/dev/null; then
+        # 持有者已死（SIGKILL/崩溃），清理残留锁后重试
+        rm -rf "$_SCAN_LOCK" 2>/dev/null
+        if mkdir "$_SCAN_LOCK" 2>/dev/null; then
+            echo $$ > "$_SCAN_LOCK/pid" 2>/dev/null
+            return 0
+        fi
+    fi
+    return 1
+}
+
+# 释放锁：只删自己的锁
+release_scan_lock() {
+    [ "$(cat "$_SCAN_LOCK/pid" 2>/dev/null)" = "$$" ] || return 0
+    rm -rf "$_SCAN_LOCK" 2>/dev/null
+}
 
 log_msg() {
     _msg="[$(date '+%F %T' 2>/dev/null)] $*"
@@ -19,7 +46,7 @@ log_msg() {
 }
 
 list_packages() {
-    pm list packages 2>/dev/null | sed -n 's/^package://p' | sort -u
+    pm list packages 2>/dev/null | sed -n 's/^package://p' | LC_ALL=C sort -u
 }
 
 get_focus_state() {
@@ -45,7 +72,6 @@ set_focus_disabled() {
             return 1
             ;;
         *"canShowFocus=false"*)
-            log_msg "Checked: $_pkg"
             return 0
             ;;
         *)
@@ -57,23 +83,34 @@ set_focus_disabled() {
 
 scan_list_parallel() {
     _list="$1"
-    _label="${2:-Scan}"
     _work="$STATE_DIR/work.$$"
     mkdir -p "$_work" || return 1
-    _total=$(wc -l < "$_list" | tr -d ' ')
+
+    # 过滤空行
+    _clean="$STATE_DIR/packages.clean.$$"
+    grep -v '^[[:space:]]*$' "$_list" > "$_clean" 2>/dev/null
+    _total=$(wc -l < "$_clean" | tr -d ' ')
+    if [ "$_total" -le 0 ]; then
+        rm -rf "$_work" "$_clean"
+        log_msg "finished: packages=0 errors=0"
+        return 0
+    fi
+
     _done=0
     _errors=0
-    _batch=0
+    _last_pct=-1
 
+    exec 3< "$_clean"
     while [ "$_done" -lt "$_total" ]; do
         _pids=""
         _batch_count=0
         while [ "$_batch_count" -lt "$WORKERS" ] && [ "$_done" -lt "$_total" ]; do
-            _index=$((_done + 1))
-            _pkg=$(sed -n "${_index}p" "$_list")
-            _done=$_index
+            IFS= read -r _pkg <&3 || break
+            _done=$((_done + 1))
+            _index=$_done
             _batch_count=$((_batch_count + 1))
             (
+                trap - 0 HUP INT TERM
                 if set_focus_disabled "$_pkg"; then
                     echo 0 > "$_work/$_index.status"
                 else
@@ -82,71 +119,73 @@ scan_list_parallel() {
             ) &
             _pids="$_pids $!"
         done
+
         for _pid in $_pids; do
             wait "$_pid" 2>/dev/null
         done
-        _batch=$((_batch + 1))
+
         _batch_errors=0
         _start=$((_done - _batch_count + 1))
-        _end="$_done"
-        _i="$_start"
-        while [ "$_i" -le "$_end" ]; do
-            if [ "$(cat "$_work/$_i.status" 2>/dev/null)" != "0" ]; then
+        _i=$_start
+        while [ "$_i" -le "$_done" ]; do
+            [ "$(cat "$_work/$_i.status" 2>/dev/null)" = "0" ] || \
                 _batch_errors=$((_batch_errors + 1))
-            fi
             _i=$((_i + 1))
         done
         _errors=$((_errors + _batch_errors))
-    done
 
-    rm -rf "$_work"
+        _pct=$((_done * 100 / _total))
+        if [ "$_pct" -ne "$_last_pct" ]; then
+            log_msg "progress: ${_pct}% ($_done/$_total, errors=$_errors)"
+            _last_pct=$_pct
+        fi
+    done
+    exec 3<&-
+
+    rm -rf "$_work" "$_clean"
     log_msg "finished: packages=$_total errors=$_errors"
     return 0
 }
 
 scan_all() {
-    _lock="$STATE_DIR/scan.lock"
-    if ! mkdir "$_lock" 2>/dev/null; then
+    if ! acquire_scan_lock; then
         log_msg "Scan skipped: another scan is running"
         return 0
     fi
 
     _list="$STATE_DIR/packages.current.$$"
     list_packages > "$_list"
-    scan_list_parallel "$_list" "Full scan"
+    scan_list_parallel "$_list"
     cp "$_list" "$PACKAGE_SNAPSHOT" 2>/dev/null
     rm -f "$_list"
-    rmdir "$_lock" 2>/dev/null
+    release_scan_lock
 }
 
 scan_new_packages() {
-    _lock="$STATE_DIR/scan.lock"
-    if ! mkdir "$_lock" 2>/dev/null; then
-        return 0
-    fi
+    acquire_scan_lock || return 0
 
     _list="$STATE_DIR/packages.current.$$"
     _newlist="$STATE_DIR/packages.new.$$"
     list_packages > "$_list"
-    : > "$_newlist"
 
-    if [ ! -f "$PACKAGE_SNAPSHOT" ]; then
-        cp "$_list" "$PACKAGE_SNAPSHOT" 2>/dev/null
-        cp "$_list" "$_newlist"
+    if [ -f "$PACKAGE_SNAPSHOT" ]; then
+        LC_ALL=C comm -13 "$PACKAGE_SNAPSHOT" "$_list" > "$_newlist"
     else
-        while IFS= read -r _pkg; do
-            [ -n "$_pkg" ] || continue
-            if ! grep -F -x -q "$_pkg" "$PACKAGE_SNAPSHOT" 2>/dev/null; then
-                echo "$_pkg" >> "$_newlist"
-            fi
-        done < "$_list"
-        cp "$_list" "$PACKAGE_SNAPSHOT" 2>/dev/null
+        cp "$_list" "$_newlist"
     fi
 
-    _new=$(wc -l < "$_newlist" | tr -d ' ')
-    if [ "$_new" -gt 0 ]; then
+    if [ -s "$_newlist" ]; then
         scan_list_parallel "$_newlist" "New-package scan"
     fi
+
+    cp "$_list" "$PACKAGE_SNAPSHOT" 2>/dev/null
     rm -f "$_list" "$_newlist"
     rmdir "$_lock" 2>/dev/null
+    release_scan_lock
 }
+
+# 全局 trap
+cleanup_on_exit() {
+    release_scan_lock
+}
+trap cleanup_on_exit 0 HUP INT TERM
